@@ -2,6 +2,7 @@ import { esc } from "../ui.js";
 import { pressApi } from "./api.js";
 import { chooser, feedback, intro, show } from "./layout.js";
 import { folio } from "./sheet.js";
+import { commonRangePanel } from "./setup.js";
 import { keep, pick } from "./state.js";
 
 export async function handover(root) {
@@ -13,10 +14,12 @@ export async function handover(root) {
     root.innerHTML = heading + '<h2>待交接</h2><p>先到 <a href="/#binding">拼版台</a> 签发拼版册。</p>';
     return;
   }
-  const {binder, entries} = await pressApi.handover(chosen.code);
+  const data = await pressApi.handover(chosen.code);
+  const {binder, entries} = data;
   root.innerHTML = heading + `<div class="press-layout print-layout"><section>
     <header class="book-cover"><span>${esc(binder.code)}</span><h2>${esc(binder.title)}</h2>
     <p>${esc(binder.shift_date)} ｜ ${entries.length} 版</p></header>
+    ${commonRangePanel(data.setup, {title: "工位机位置与共用范围", issued: true, print: true, showValidity: false})}
     ${entries.map(entry => folio(entry)).join("")}
     </section><aside class="press-pane no-print">
     <h2>出册凭签</h2>${chooser("切换已签发册", "book", released, chosen)}

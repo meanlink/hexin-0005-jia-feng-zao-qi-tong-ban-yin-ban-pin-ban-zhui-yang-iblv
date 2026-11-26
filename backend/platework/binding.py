@@ -1,5 +1,6 @@
 from fastapi import HTTPException
 
+from platework.alignment import plan_common_setup, stored_setup_valid
 from platework.models import BinderState
 from platework.sampling import plate_by_code
 
@@ -63,9 +64,9 @@ def reserve(db, code, form):
     if group["label"] < 0:
         raise HTTPException(409, "离群压痕不能进入拼版册，请挑选簇内代表")
     inserted = db.execute(
-        """INSERT INTO binder_entries(binder_code, plate_code, sample_code, revision, note)
-           VALUES (%s, %s, %s, %s, %s) ON CONFLICT (binder_code, plate_code) DO NOTHING""",
-        (code, form.plate_code, form.sample_code, form.revision, form.note),
+        """INSERT INTO binder_entries(binder_code, plate_code, sample_code, revision, note, locked)
+           VALUES (%s, %s, %s, %s, %s, %s) ON CONFLICT (binder_code, plate_code) DO NOTHING""",
+        (code, form.plate_code, form.sample_code, form.revision, form.note, form.locked),
     )
     if not inserted:
         raise HTTPException(409, "同一印版在本册已有代表压痕")
@@ -88,6 +89,21 @@ def issue(db, code, user):
         plate = plate_by_code(db, entry["plate_code"], lock=True)
         if entry["revision"] != plate["measurement_revision"]:
             raise HTTPException(409, f"{entry['plate_code']} 有新取样，请更新旧代表后再签发")
+        if entry.get("label") is not None and entry["label"] < 0:
+            raise HTTPException(409, f"{entry['plate_code']} 的代表是离群压痕，不能签发")
+
+    setup = db.one("SELECT * FROM binder_setups WHERE binder_code = %s", (code,))
+    if setup is not None:
+        valid, reasons = stored_setup_valid(setup, current)
+        if not valid:
+            messages = "；".join(reason["message"] for reason in reasons[:3])
+            raise HTTPException(409, f"机位范围已失效，请退回拼版页重算：{messages}")
+    else:
+        plan = plan_common_setup(current)
+        if not plan.get("feasible"):
+            messages = "；".join(reason.get("message", "三项公差没有共同余量") for reason in plan.get("reasons", [])[:3])
+            raise HTTPException(409, f"全册代表对不上共用机位，请重新试排：{messages}")
+
     db.execute(
         """UPDATE binders SET state = 'issued', issued_by = %s, issued_at = CURRENT_TIMESTAMP
            WHERE code = %s""", (user, code),

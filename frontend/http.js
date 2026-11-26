@@ -9,12 +9,20 @@ export async function api(path, options = {}) {
   const result = await fetch('/api' + path, {
     ...init, headers, body: body === undefined ? undefined : JSON.stringify(body)
   });
-  const data = await result.json();
+  const data = await result.json().catch(() => ({}));
   if (!result.ok) {
-    const detail = Array.isArray(data.detail) ?
-      data.detail.map(item => item.loc?.join('.') + ' ' + item.msg).join('，') : data.detail;
-    const error = new Error(detail || '操作失败');
+    const detail = data.detail;
+    let message;
+    if (Array.isArray(detail)) {
+      message = detail.map(item => item.loc?.join('.') + ' ' + item.msg).join('，');
+    } else if (detail && typeof detail === 'object') {
+      message = detail.message || detail.error || '操作失败';
+    } else {
+      message = detail || '操作失败';
+    }
+    const error = new Error(message);
     error.status = result.status;
+    error.data = detail && typeof detail === 'object' ? detail : data;
     throw error;
   }
   return data;

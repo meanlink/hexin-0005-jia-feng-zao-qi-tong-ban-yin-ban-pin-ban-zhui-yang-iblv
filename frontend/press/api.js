@@ -15,6 +15,9 @@ export const pressApi = {
   addBook: form => api("/binders", post(form)),
   reserve: (code, form) => api(bookPath(code) + "/entries", post(form)),
   remove: (book, plate) => api(bookPath(book) + "/entries/" + encodeURIComponent(plate), {method: "DELETE"}),
+  trialSetup: (code, form = {}) => api(bookPath(code) + "/setup/trial", post(form)),
+  setup: (code, form = {}) => api(bookPath(code) + "/setup", post(form)),
+  confirmSetup: (code, form = {}) => api(bookPath(code) + "/setup/confirm", post(form)),
   issue: code => api(bookPath(code) + "/issue", post()),
   handover: code => api("/handover/" + encodeURIComponent(code)),
 };

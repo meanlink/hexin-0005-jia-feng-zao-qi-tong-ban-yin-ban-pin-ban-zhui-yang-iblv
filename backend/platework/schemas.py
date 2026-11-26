@@ -35,3 +35,4 @@ class EntryForm(BaseModel):
     sample_code: Code
     revision: int = Field(ge=1)
     note: str = Field(min_length=2, max_length=200)
+    locked: bool = False
